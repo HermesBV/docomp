@@ -38,6 +38,7 @@ if hasattr(pymupdf.TOOLS, "mupdf_display_warnings"):
     pymupdf.TOOLS.mupdf_display_warnings(False)
 
 ZONA_MARGEN: float = 0.12
+SEPARACION_MARGEN: float = 1.6
 FRACCION_REPETICION: float = 0.25
 MINIMO_TRAZOS_TABLA: int = 4
 MAXIMO_COLUMNAS_TABLA: int = 15
@@ -153,11 +154,11 @@ def extraerPdf(ruta: Path) -> list[Parrafo]:
         for pagina in documento:
             paginas.append(_lineasDePagina(pagina))
             altos.append(pagina.rect.height)
-    _quitarEncabezadosYPies(paginas, altos)
+    tamaño_cuerpo: float = _tamañoDelCuerpo([linea for pagina in paginas for linea in pagina])
+    _quitarEncabezadosYPies(paginas, altos, tamaño_cuerpo)
     lineas: list[_Linea] = [linea for pagina in paginas for linea in pagina]
     if not lineas:
         return []
-    tamaño_cuerpo: float = _tamañoDelCuerpo(lineas)
     interlineados: dict[float, float] = _interlineados(lineas)
     armados: list[_ParrafoEnArmado] = _armarParrafos(paginas, interlineados)
     return [_cerrarParrafo(armado, tamaño_cuerpo) for armado in armados if armado.texto.strip()]
@@ -280,9 +281,35 @@ def _zona(linea: _Linea, alto: float) -> str | None:
     return None
 
 
-def _quitarEncabezadosYPies(paginas: list[list[_Linea]], altos: list[float]) -> None:
-    """Saca de cada página las líneas de margen que se repiten en otras páginas
-    y los números de página.
+def _candidatasDeMargen(lineas: list[_Linea], alto: float) -> list[tuple[_Linea, str]]:
+    """Las líneas de una página que pueden ser encabezado o pie, con su zona.
+
+    Además de estar en el margen, tienen que estar apartadas del cuerpo: un
+    encabezado o un pie deja más aire que el interlineado con el texto más
+    cercano, mientras que el último renglón de un párrafo que llegó al margen
+    está pegado al anterior.
+    """
+    zonas: list[str | None] = [None if l.es_tabla else _zona(l, alto) for l in lineas]
+    cuerpo: list[_Linea] = [l for l, z in zip(lineas, zonas) if z is None]
+    candidatas: list[tuple[_Linea, str]] = []
+    for linea, zona in zip(lineas, zonas):
+        if zona is None:
+            continue
+        if zona == "arriba":
+            vecinas: list[float] = [c.base - linea.base for c in cuerpo if c.base > linea.base]
+        else:
+            vecinas = [linea.base - c.base for c in cuerpo if c.base < linea.base]
+        if not vecinas or min(vecinas) > SEPARACION_MARGEN * max(linea.tamaño, 1.0):
+            candidatas.append((linea, zona))
+    return candidatas
+
+
+def _quitarEncabezadosYPies(paginas: list[list[_Linea]], altos: list[float], tamaño_cuerpo: float) -> None:
+    """Saca de cada página los encabezados y los pies: las líneas de margen,
+    apartadas del cuerpo, que se repiten en varias páginas (con los números
+    cambiados por un comodín, al menos una letra y una letra no más grande que
+    la del cuerpo, para no llevarse los títulos de capítulo que abren página)
+    o que son un número de página.
 
     **Postcondiciones:**
     - Modifica `paginas` en el lugar.
@@ -291,25 +318,26 @@ def _quitarEncabezadosYPies(paginas: list[list[_Linea]], altos: list[float]) -> 
     cantidad: int = len(paginas)
     if cantidad < 2:
         return
+    candidatas: list[list[tuple[_Linea, str]]] = [
+        _candidatasDeMargen(lineas, alto) for lineas, alto in zip(paginas, altos)
+    ]
     conteo: Counter[tuple[str, str]] = Counter()
-    for numero, lineas in enumerate(paginas):
-        vistas: set[tuple[str, str]] = set()
-        for linea in lineas:
-            zona: str | None = _zona(linea, altos[numero])
-            if zona is not None and not linea.es_tabla:
-                vistas.add((zona, _firma(linea.texto)))
-        conteo.update(vistas)
+    for de_la_pagina in candidatas:
+        conteo.update({(zona, _firma(linea.texto)) for linea, zona in de_la_pagina})
     minimo: int = max(2, min(4, math.ceil(cantidad * FRACCION_REPETICION)))
-    for numero, lineas in enumerate(paginas):
-        conservadas: list[_Linea] = []
-        for linea in lineas:
-            zona = _zona(linea, altos[numero])
-            es_margen: bool = zona is not None and not linea.es_tabla and (
-                conteo[(zona, _firma(linea.texto))] >= minimo or bool(_NUMERO_DE_PAGINA.match(linea.texto))
+    for numero, de_la_pagina in enumerate(candidatas):
+        quitar: set[int] = set()
+        for linea, zona in de_la_pagina:
+            firma: str = _firma(linea.texto)
+            repetida: bool = (
+                conteo[(zona, firma)] >= minimo
+                and any(c.isalpha() for c in firma)
+                and linea.tamaño <= tamaño_cuerpo + TOLERANCIA_TAMAÑO
             )
-            if not es_margen:
-                conservadas.append(linea)
-        paginas[numero] = conservadas
+            if repetida or _NUMERO_DE_PAGINA.match(linea.texto):
+                quitar.add(id(linea))
+        if quitar:
+            paginas[numero] = [linea for linea in paginas[numero] if id(linea) not in quitar]
 
 
 def _tamañoDelCuerpo(lineas: list[_Linea]) -> float:

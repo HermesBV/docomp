@@ -66,7 +66,8 @@ def resumir(filas: list[Fila]) -> str:
     tipos: Counter[str] = Counter()
     for fila in filas:
         if fila.movido is not None:
-            tipos["movido"] += 1
+            # Un párrafo movido son dos filas, la borrada y la agregada: cuenta una vez
+            tipos["movido"] += 1 if fila.tipo is TipoFila.BORRADO else 0
         elif fila.tipo is not TipoFila.IGUAL:
             tipos[fila.tipo.value] += 1
     partes: list[str] = []

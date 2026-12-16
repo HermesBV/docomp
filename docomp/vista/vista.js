@@ -537,12 +537,25 @@ const DOCOMP = (function () {
     }
 
     /**
-     * La altura del contenido en la que se lee: la del ancla en lo visible.
+     * La altura del contenido en la que se lee: la del ancla en lo visible,
+     * o el principio si la vista está arriba de todo (así, al abrir, ningún
+     * cambio cuenta como pasado y n lleva al primero).
      * @returns {number}
      */
     function _ancla() {
         const visor = _visor();
-        return visor.posicion() + visor.visible() * FRACCION_ANCLA;
+        const posicion = visor.posicion();
+        return posicion <= 1 ? posicion : posicion + visor.visible() * FRACCION_ANCLA;
+    }
+
+    /**
+     * Verdadero si lo que se ve sigue siendo el último salto: un desplazamiento
+     * suave en curso o la vista quieta donde la dejó el salto.
+     * @returns {boolean}
+     */
+    function _saltoVigente() {
+        const quieta = Math.abs(_visor().posicion() - _posicion_tras_salto) < 2;
+        return _actual >= 0 && (_desplazando || quieta);
     }
 
     /**
@@ -564,8 +577,7 @@ const DOCOMP = (function () {
      */
     function _objetivo(direccion) {
         const cantidad = _datos.bloques.length;
-        const quieto = Math.abs(_visor().posicion() - _posicion_tras_salto) < 2;
-        if (_actual >= 0 && (_desplazando || quieto)) {
+        if (_saltoVigente()) {
             const objetivo = _actual + direccion;
             return objetivo >= 0 && objetivo < cantidad ? objetivo : -1;
         }
@@ -600,6 +612,7 @@ const DOCOMP = (function () {
         _llevarAlAncla(_topeBloque(bloque));
         _marcarActual();
         _anunciar(bloque);
+        _programarCuadro();
     }
 
     /**
@@ -682,14 +695,14 @@ const DOCOMP = (function () {
             ? [_filas_original[fila], _filas_nuevo[fila]]
             : [_filas_verticales[fila]];
         for (const elemento of elementos) {
-            const parrafo = elemento && elemento.querySelector('.parrafo');
-            const objetivo = parrafo ? elemento : null;
-            if (objetivo) {
-                objetivo.classList.remove('destello');
-                void objetivo.offsetWidth;
-                objetivo.classList.add('destello');
+            if (elemento && elemento.querySelector('.parrafo')) {
+                elemento.classList.remove('destello');
+                // Leer el ancho fuerza el cálculo y reinicia la animación
+                void elemento.offsetWidth;
+                elemento.classList.add('destello');
             }
         }
+        _programarCuadro();
     }
 
     // --- Cambio de vista ---
@@ -729,6 +742,10 @@ const DOCOMP = (function () {
             if (horizontal && _panel_original) {
                 _sincronizar(_panel_original);
             }
+        }
+        if (horizontal && _panel_original) {
+            // Con el foco en el panel, las teclas de desplazamiento (espacio, Av Pág) lo mueven
+            _panel_original.focus({ preventScroll: true });
         }
         _posicion_tras_salto = _actual >= 0 ? _visor().posicion() : -1;
         _dibujarMinimapa();
@@ -788,7 +805,7 @@ const DOCOMP = (function () {
         if (cantidad === 0) {
             cuenta.textContent = 'Sin cambios';
         } else {
-            const bloque = _desplazando ? _actual : _bloqueEnAncla();
+            const bloque = _saltoVigente() ? _actual : _bloqueEnAncla();
             cuenta.textContent = bloque >= 0
                 ? `${bloque + 1} de ${cantidad}`
                 : `${cantidad} ${cantidad === 1 ? 'cambio' : 'cambios'}`;

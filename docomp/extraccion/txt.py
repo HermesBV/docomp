@@ -2,13 +2,15 @@
 Extracción de párrafos de un archivo de texto plano.
 
 La codificación se detecta en este orden: la marca de orden de bytes (BOM),
-UTF-8 estricto, charset-normalizer y, como último recurso, Windows-1252.
+UTF-8 estricto, UTF-16 o UTF-32 sin marca y, entre las latinas de un byte
+(Windows-1252, DOS 850 y Mac), la que da un texto más verosímil.
 Los párrafos se separan por líneas en blanco; si el archivo no tiene ninguna,
 cada línea es un párrafo.
 """
 
 import codecs
 import re
+import unicodedata
 from pathlib import Path
 
 from charset_normalizer import from_bytes
@@ -27,6 +29,10 @@ _TITULO: re.Pattern[str] = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 _EMPIEZA_PARRAFO: re.Pattern[str] = re.compile(
     r"^\s*(?:[-*+•·▪◦]\s|\d{1,3}[.)]\s|[a-zA-Z][.)]\s|\||#)"
 )
+_LATINAS: tuple[str, ...] = ("cp1252", "cp850", "mac_roman")
+_PLAUSIBLES: frozenset[str] = frozenset("áéíóúÁÉÍÓÚñÑüÜ¿¡«»ºª°€çÇàèòùâêôãõ")
+_SIGNOS: frozenset[str] = frozenset("“”‘’–—…")
+_IMPROBABLES: frozenset[str] = frozenset("¤¦¨¯±²³´µ¶¸¹¼½¾×÷ßÞþðÐ�ƒ†‡ˆ‰Š‹ŒŽ•˜™š›œžŸ∑∏π∫Ω√≈∆◊")
 _FILA_DE_TABLA: re.Pattern[str] = re.compile(r"^\s*\|.*\|\s*$")
 _VIÑETA_DE_TEXTO: re.Pattern[str] = re.compile(r"^[-*+]\s+")
 
@@ -47,9 +53,59 @@ def decodificar(datos: bytes) -> str:
         try:
             texto = datos.decode("utf-8")
         except UnicodeDecodeError:
-            mejor = from_bytes(datos).best()
-            texto = str(mejor) if mejor is not None else datos.decode("cp1252", errors="replace")
+            texto = _decodificarSinMarca(datos)
     return texto.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _verosimilitud(texto: str) -> int:
+    """Cuánto parece castellano (o portugués, o inglés) bien decodificado un
+    texto: suma por cada letra acentuada o signo propio y resta por cada
+    carácter que solo aparece cuando la codificación es la equivocada."""
+    puntos: int = 0
+    for posicion, caracter in enumerate(texto):
+        if caracter in _SIGNOS:
+            entre_letras: bool = (
+                0 < posicion < len(texto) - 1 and texto[posicion - 1].isalpha() and texto[posicion + 1].isalpha()
+            )
+            puntos += -3 if entre_letras else 1
+        elif caracter in _PLAUSIBLES:
+            puntos += 1
+        elif (
+            caracter in _IMPROBABLES
+            or 0x2500 <= ord(caracter) <= 0x259F
+            or (unicodedata.category(caracter) in ("Cc", "Co", "Cn") and caracter not in "\n\r\t\f")
+        ):
+            puntos -= 3
+    return puntos
+
+
+def _esNoLatino(texto: str) -> bool:
+    """Verdadero si la mayoría de las letras del texto no son latinas."""
+    letras: list[str] = [c for c in texto if c.isalpha()]
+    no_latinas: int = sum(1 for c in letras if not unicodedata.name(c, "LATIN").startswith("LATIN"))
+    return bool(letras) and no_latinas > len(letras) / 2
+
+
+def _decodificarSinMarca(datos: bytes) -> str:
+    """Decodifica un texto que no es UTF-8 ni tiene marca de orden.
+
+    charset-normalizer reconoce bien UTF-16 y UTF-32 sin marca y los
+    alfabetos no latinos, pero en un texto castellano corto suele elegir
+    Windows-1250 y convertir la «ñ» en «ń». Entre las codificaciones latinas
+    de un byte decide la verosimilitud del texto decodificado, con
+    Windows-1252 si empatan.
+    """
+    mejor = from_bytes(datos).best()
+    if mejor is not None and (mejor.encoding.startswith(("utf_16", "utf_32")) or _esNoLatino(str(mejor))):
+        return str(mejor)
+    candidatos: list[tuple[int, str]] = []
+    for codificacion in _LATINAS:
+        texto: str = datos.decode(codificacion, errors="replace")
+        candidatos.append((_verosimilitud(texto), texto))
+    puntos, texto = max(candidatos, key=lambda candidato: candidato[0])
+    if puntos <= 0 and mejor is not None:
+        return str(mejor)
+    return texto
 
 
 def parrafosDeTexto(texto: str) -> list[Parrafo]:

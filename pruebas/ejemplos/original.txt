@@ -1,0 +1,41 @@
+# Reglamento de uso de la biblioteca
+
+La biblioteca atiende de lunes a viernes, de 9 a 18 horas, y los sábados
+de 9 a 13 horas.
+
+Cada lector puede retirar hasta tres libros por vez y por un plazo de
+quince días corridos, renovable por un período equivalente si nadie los
+reservó.
+
+Los libros de referencia, las revistas y las tesis se consultan
+solamente en la sala de lectura y no salen de la biblioteca.
+
+El lector que devuelva un libro con atraso no podrá retirar otro durante
+una semana por cada día de demora, salvo que el atraso tenga una causa
+justificada ante la dirección.
+
+## Sala de lectura
+
+En la sala se pide silencio. Los teléfonos deben estar en modo
+silencioso y las conversaciones se mantienen afuera, en el patio o en el
+hall de entrada.
+
+Está prohibido comer en la sala. Se permite beber agua en recipientes
+cerrados, lejos de los libros y de las computadoras.
+
+- Los bolsos y las mochilas se dejan en los casilleros de la entrada,
+  que se cierran con una llave que entrega el mostrador.
+
+- Las computadoras de la sala se reservan en el mostrador por turnos de
+  una hora.
+
+## Horarios por servicio
+
+| Servicio | Horario | Lugar |
+|---|---|---|
+| Préstamo | 9 a 18 | Mostrador |
+| Consulta | 9 a 20 | Sala de lectura |
+
+Las consultas sobre este reglamento se dirigen por escrito a la
+dirección de la biblioteca, que responde en un plazo de diez días
+hábiles.

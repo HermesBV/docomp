@@ -427,6 +427,7 @@ ins {
 }
 
 .panel:focus-visible {
+    outline-color: color-mix(in srgb, var(--color-foco) 45%, transparent);
     outline-offset: -2px;
 }
 
@@ -564,6 +565,12 @@ ins {
     .celda,
     .bloque {
         padding: var(--espacio-2) var(--espacio-2);
+    }
+
+    .celda--hueco,
+    .bloque--corte,
+    .bloque--ausente {
+        padding: 0;
     }
 
     .cabecera__nombre {
