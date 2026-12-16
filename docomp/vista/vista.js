@@ -846,7 +846,8 @@ const DOCOMP = (function () {
             const pie = geometria.topes[fin - 1] + geometria.altos[fin - 1];
             const marca = document.createElement('div');
             marca.className = `minimapa__marca minimapa__marca--${_tonoBloque(bloque)}`;
-            marca.style.top = `${(tope / geometria.total) * 100}%`;
+            // Una marca del final, con su alto mínimo, no se sale de la tira
+            marca.style.top = `min(${(tope / geometria.total) * 100}%, calc(100% - 3px))`;
             marca.style.height = `${(Math.max(0, pie - tope) / geometria.total) * 100}%`;
             marca.dataset.bloque = String(bloque);
             fragmento.append(marca);

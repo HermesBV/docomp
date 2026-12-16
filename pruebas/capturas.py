@@ -41,6 +41,37 @@ def _esperarQuieto(pagina: Page) -> None:
     pagina.wait_for_timeout(100)
 
 
+def _probarClics(pagina: Page) -> list[str]:
+    """Prueba los controles con el ratón: las flechas de la cabecera, una
+    marca del minimapa y un enlace de párrafo movido."""
+    problemas: list[str] = []
+    marcas: int = pagina.locator(".minimapa__marca").count()
+    if marcas == 0:
+        return problemas
+    pagina.evaluate("window.scrollTo(0, 0)")
+    _esperarQuieto(pagina)
+    pagina.click("#boton_siguiente")
+    _esperarQuieto(pagina)
+    if not _cuenta(pagina).startswith("1 de"):
+        problemas.append(f"la flecha › de la cabecera no llevó al primer cambio: {_cuenta(pagina)!r}")
+    ultima = pagina.locator(".minimapa__marca").nth(marcas - 1)
+    caja = ultima.bounding_box()
+    if caja:
+        pagina.mouse.click(caja["x"] + caja["width"] / 2, caja["y"] + max(1, caja["height"] / 2))
+        _esperarQuieto(pagina)
+        if not _cuenta(pagina).startswith(f"{marcas} de"):
+            problemas.append(f"la última marca del minimapa no llevó al último cambio: {_cuenta(pagina)!r}")
+    movido = pagina.locator("a.movido").first
+    if movido.count():
+        antes: float = pagina.evaluate("window.scrollY")
+        movido.scroll_into_view_if_needed()
+        movido.click()
+        _esperarQuieto(pagina)
+        if pagina.locator(".destello").count() == 0 and pagina.evaluate("window.scrollY") == antes:
+            problemas.append("el enlace de un párrafo movido no llevó a su contraparte")
+    return problemas
+
+
 def capturar(ruta_html: Path, carpeta: Path, prefijo: str) -> list[str]:
     """Saca las capturas y devuelve los problemas encontrados."""
     problemas: list[str] = []
@@ -81,6 +112,7 @@ def capturar(ruta_html: Path, carpeta: Path, prefijo: str) -> list[str]:
         pagina.screenshot(path=str(carpeta / f"{prefijo}-6-horizontal-rueda-abajo.png"))
         pagina.keyboard.press("v")
         pagina.wait_for_timeout(300)
+        problemas.extend(_probarClics(pagina))
 
         movil: Page = navegador.new_page(viewport={"width": 390, "height": 844})
         movil.on("pageerror", lambda error: problemas.append(f"error de JavaScript (teléfono): {error}"))
