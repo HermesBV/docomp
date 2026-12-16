@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="generator" content="docomp">
+    <title>@@TITULO@@</title>
+    <style>
+@@ESTILO@@
+    </style>
+</head>
+<body>
+    <header class="cabecera">
+        <div class="cabecera__interior">
+            <div class="cabecera__lado">
+                <span class="cabecera__nombre"
+                      title="Original: @@NOMBRE_ORIGINAL@@">@@NOMBRE_ORIGINAL@@</span>
+            </div>
+            <div class="cabecera__lado">
+                <span class="cabecera__nombre cabecera__nombre--nuevo"
+                      title="Nuevo: @@NOMBRE_NUEVO@@">@@NOMBRE_NUEVO@@</span>
+                <nav class="cabecera__navegacion" aria-label="Cambios">
+                    <button type="button"
+                            class="cabecera__boton"
+                            id="boton_anterior"
+                            aria-label="Cambio anterior"
+                            aria-keyshortcuts="p ArrowLeft"
+                            title="Cambio anterior (p, ←)">‹</button>
+                    <span class="cabecera__cuenta" id="cuenta"></span>
+                    <button type="button"
+                            class="cabecera__boton"
+                            id="boton_siguiente"
+                            aria-label="Cambio siguiente"
+                            aria-keyshortcuts="n ArrowRight"
+                            title="Cambio siguiente (n, →)">›</button>
+                </nav>
+                <button type="button"
+                        class="cabecera__boton cabecera__boton--vista"
+                        id="boton_vista"
+                        aria-keyshortcuts="v">
+                    <svg class="icono icono--horizontal" viewBox="0 0 20 20" aria-hidden="true">
+                        <rect x="2.5" y="2.5" width="15" height="6.5" rx="1.5"/>
+                        <rect x="2.5" y="11" width="15" height="6.5" rx="1.5"/>
+                    </svg>
+                    <svg class="icono icono--vertical" viewBox="0 0 20 20" aria-hidden="true">
+                        <rect x="2.5" y="2.5" width="6.5" height="15" rx="1.5"/>
+                        <rect x="11" y="2.5" width="6.5" height="15" rx="1.5"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido_principal" class="comparacion" aria-label="Comparación párrafo por párrafo"></main>
+
+    <div class="minimapa" id="minimapa" aria-hidden="true">
+        <div class="minimapa__ventana" id="minimapa_ventana"></div>
+    </div>
+
+    <p class="sr-only" id="anuncio" aria-live="polite"></p>
+
+    <script type="application/json" id="datos">@@DATOS@@</script>
+    <script>
+@@GUION@@
+    </script>
+</body>
+</html>
