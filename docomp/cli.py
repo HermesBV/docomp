@@ -1,7 +1,9 @@
 """
 La línea de órdenes de docomp.
 
-Uso: docomp original.ext nuevo.ext [-o salida.html]
+Uso: docomp [original.ext nuevo.ext] [-o salida.html]
+
+Sin los documentos, los pide con el selector de archivos del escritorio (zenity).
 
 Sin -o, la página va a un archivo temporal y se abre en el navegador.
 """
@@ -29,8 +31,10 @@ def _argumentos(argumentos: list[str] | None) -> argparse.Namespace:
         description="Compara dos documentos párrafo por párrafo y muestra los cambios en el navegador.",
         epilog=f"Formatos: {', '.join(sorted(FORMATOS))}. Los dos documentos pueden tener formatos distintos.",
     )
-    analizador.add_argument("original", type=Path, help="el documento original (va a la izquierda o arriba)")
-    analizador.add_argument("nuevo", type=Path, help="el documento nuevo (va a la derecha o abajo)")
+    analizador.add_argument("original", type=Path, nargs="?",
+                            help="el documento original (va a la izquierda o arriba); sin él, se elige en una ventana")
+    analizador.add_argument("nuevo", type=Path, nargs="?",
+                            help="el documento nuevo (va a la derecha o abajo); sin él, se elige en una ventana")
     analizador.add_argument(
         "-o", "--salida", type=Path, metavar="SALIDA.html",
         help="guarda la página ahí en lugar de abrirla en el navegador",
@@ -54,6 +58,25 @@ def _abrirEnNavegador(ruta: Path) -> None:
         webbrowser.open(ruta.as_uri())
 
 
+def _elegirArchivo(titulo: str, desde: Path | None) -> Path | None:
+    """Pide un documento con el selector de archivos del escritorio (zenity).
+
+    **Retorna:**
+        :param Path | None: el archivo elegido, o None si se canceló o no hay selector.
+    ---
+    """
+    if not shutil.which("zenity"):
+        return None
+    orden: list[str] = ["zenity", "--file-selection", f"--title={titulo}",
+                        "--file-filter=Documentos | " + " ".join(f"*{e}" for e in sorted(FORMATOS)),
+                        "--file-filter=Todos | *"]
+    if desde is not None:
+        orden.append(f"--filename={desde.parent}/")
+    resultado = subprocess.run(orden, capture_output=True, text=True)
+    elegido: str = resultado.stdout.strip()
+    return Path(elegido) if resultado.returncode == 0 and elegido else None
+
+
 def principal(argumentos: list[str] | None = None) -> int:
     """Compara los dos documentos y entrega la página.
 
@@ -63,6 +86,13 @@ def principal(argumentos: list[str] | None = None) -> int:
     ---
     """
     opciones: argparse.Namespace = _argumentos(argumentos)
+    if opciones.original is None:
+        opciones.original = _elegirArchivo("docomp: el documento original", None)
+    if opciones.original is not None and opciones.nuevo is None:
+        opciones.nuevo = _elegirArchivo("docomp: el documento nuevo", opciones.original)
+    if opciones.original is None or opciones.nuevo is None:
+        print("docomp: faltan los documentos (docomp original nuevo, o elegilos en la ventana)", file=sys.stderr)
+        return 1
     inicio: float = time.perf_counter()
     try:
         izquierda = extraer(opciones.original)

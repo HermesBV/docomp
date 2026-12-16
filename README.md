@@ -19,6 +19,7 @@ ln -s "$PWD/.venv/bin/docomp" ~/.local/bin/docomp   # opcional: para tenerlo en 
 
 ```sh
 docomp original.docx nuevo.pdf
+docomp                                  # sin documentos: los pide en una ventana
 ```
 
 Abre la comparación en el navegador (con `xdg-open`). Para guardarla en vez de abrirla:
