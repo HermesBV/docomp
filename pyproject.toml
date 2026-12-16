@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docomp"
+description = "Compara dos documentos (docx, pdf, txt) navegando en paralelo."
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["version", "dependencies"]
+
+[project.optional-dependencies]
+pruebas = ["pytest>=8"]
+
+[project.scripts]
+docomp = "docomp.cli:principal"
+
+[tool.setuptools]
+packages = ["docomp", "docomp.extraccion", "docomp.vista"]
+
+[tool.setuptools.package-data]
+"docomp.vista" = ["plantilla.html", "estilo.css", "vista.js"]
+
+[tool.setuptools.dynamic]
+version = { attr = "docomp.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]
+python_files = ["prueba_*.py"]
+python_functions = ["prueba*"]
