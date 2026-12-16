@@ -6,7 +6,7 @@ import pymupdf
 import pytest
 
 from docomp.extraccion import ErrorDeExtraccion, extraer
-from docomp.extraccion.pdf import extraerPdf
+from docomp.extraccion.pdf import _unirLineas, extraerPdf
 from docomp.extraccion.txt import decodificar, parrafosDeTexto
 from docomp.modelo import SEPARADOR_CELDAS, Parrafo
 from generar import NUEVO, ORIGINAL, parrafosEsperados
@@ -159,3 +159,16 @@ def pruebaArchivoRoto(tmp_path: Path) -> None:
     roto.write_bytes(b"esto no es un docx")
     with pytest.raises(ErrorDeExtraccion, match="no se pudo leer"):
         extraer(roto)
+
+
+@pytest.mark.parametrize(("texto", "siguiente", "unido"), [
+    ("un período equi-", "valente", "un período equivalente"),
+    ("la guía Uso-de-la-Sala-de-", "lectura-anexa", "la guía Uso-de-la-Sala-de-lectura-anexa"),
+    ("ver https://ejemplo.org/guias/", "uso-de-la-sala", "ver https://ejemplo.org/guias/uso-de-la-sala"),
+    ("el expediente N.º", "1234/2026.", "el expediente N.º 1234/2026."),
+    ("guion al final -", "y sigue", "guion al final - y sigue"),
+    ("la sigla ISO-", "IEC", "la sigla ISO-IEC"),
+    ("AB-2026-", "00001234", "AB-2026-00001234"),
+])
+def pruebaPdfUnirRenglones(texto: str, siguiente: str, unido: str) -> None:
+    assert _unirLineas(texto, siguiente) == unido

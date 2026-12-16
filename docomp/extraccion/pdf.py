@@ -488,16 +488,21 @@ def _esSangriaDePrimeraLinea(lineas: list[_Linea], indice: int) -> bool:
 
 def _unirLineas(texto: str, siguiente: str) -> str:
     """Une el texto de un párrafo con la línea siguiente, deshaciendo el corte
-    con guion de una palabra partida al final del renglón."""
+    con guion de una palabra partida al final del renglón.
+
+    El guion se conserva, y las líneas se pegan sin espacio, cuando corta una
+    palabra compuesta que ya tiene otro guion («Uso-de-la-») o una dirección
+    web cortada en un separador («…/guias/»): ahí el guion o la barra son del
+    texto y no del corte.
+    """
     if texto.endswith("­"):
         return texto[:-1] + siguiente
-    if (
-        texto.endswith("-")
-        and len(texto) >= 2
-        and texto[-2].isalpha()
-        and siguiente[:1].islower()
-    ):
-        return texto[:-1] + siguiente
+    ultima_palabra: str = texto.rsplit(" ", 1)[-1]
+    if "/" in ultima_palabra and ultima_palabra[-1] in "/-_=&?#.":
+        return texto + siguiente
+    if texto.endswith("-") and len(texto) >= 2 and texto[-2].isalnum():
+        es_silaba: bool = texto[-2].isalpha() and siguiente[:1].islower() and "-" not in ultima_palabra[:-1]
+        return texto[:-1] + siguiente if es_silaba else texto + siguiente
     return f"{texto} {siguiente}"
 
 
